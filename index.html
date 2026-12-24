@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://accounts.google.com/gsi/client; connect-src https://sheets.googleapis.com https://www.googleapis.com https://accounts.google.com/gsi/; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com/gsi/style; font-src https://fonts.gstatic.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>現金流預估</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f3ef;
+  --surface: #fcfcfb;
+  --surface-2: #f0efec;
+  --border: #e3e1db;
+  --grid: #ebe9e4;
+  --text: #0b0b0b;
+  --text-2: #52514e;
+  --text-3: #7d7b76;
+  --series-1: #2a78d6;
+  --series-2: #eb6834;
+  --critical: #d03b3b;
+  --critical-bg: rgba(208, 59, 59, .07);
+  --good: #0a7d0a;
+  --focus: #2a78d6;
+  --shadow: 0 1px 2px rgba(20, 20, 18, .04), 0 2px 8px rgba(20, 20, 18, .04);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #121211; --surface: #1a1a19; --surface-2: #232321; --border: #30302d; --grid: #2a2a28;
+    --text: #f0efec; --text-2: #c3c2b7; --text-3: #8e8d85;
+    --series-1: #3987e5; --series-2: #d95926; --critical: #e66767; --critical-bg: rgba(230, 103, 103, .10);
+    --good: #3fb83f; --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211; --surface: #1a1a19; --surface-2: #232321; --border: #30302d; --grid: #2a2a28;
+  --text: #f0efec; --text-2: #c3c2b7; --text-3: #8e8d85;
+  --series-1: #3987e5; --series-2: #d95926; --critical: #e66767; --critical-bg: rgba(230, 103, 103, .10);
+  --good: #3fb83f; --shadow: none;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+.login { width: min(400px, calc(100vw - 32px)); background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 14px; padding: 28px; }
+.login::backdrop { background: var(--bg); opacity: .94; }
+.login p { margin: 10px 0 20px; color: var(--text-2); }
+.login .btn { width: 100%; padding: 10px 12px; }
+.who { color: var(--text-3); }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body { font: 14px/1.5 "Noto Sans TC", -apple-system, "PingFang TC", "Microsoft JhengHei", sans-serif; -webkit-font-smoothing: antialiased; }
+.num { font-variant-numeric: tabular-nums; }
+button, select, input { font: inherit; color: inherit; }
+.wrap { max-width: 1400px; margin: 0 auto; padding: 24px 24px 64px; }
+
+/* header */
+header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; margin-bottom: 20px; }
+h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: .02em; }
+.sub { color: var(--text-2); font-size: 13px; margin-top: 4px; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; }
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); }
+.badge.test { border-color: #e6b000; color: #8a6400; background: rgba(250, 178, 25, .12); }
+:root[data-theme="dark"] .badge.test { color: #f2c14e; }
+@media (prefers-color-scheme: dark) { :root:where(:not([data-theme="light"])) .badge.test { color: #f2c14e; } }
+.btn { border: 1px solid var(--border); background: var(--surface); padding: 6px 12px; border-radius: 8px; cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+.btn:focus-visible, select:focus-visible, input:focus-visible, .seg button:focus-visible, th.wk:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+a { color: var(--series-1); }
+
+/* controls */
+.controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.ctl { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: transparent; padding: 5px 10px; cursor: pointer; color: var(--text-2); }
+.seg button + button { border-left: 1px solid var(--border); }
+.seg button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+select, input[type=number] { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 5px 8px; }
+input[type=number] { width: 130px; text-align: right; }
+input[type=range] { accent-color: var(--series-1); width: 120px; }
+.ctl output { min-width: 40px; color: var(--text); font-weight: 500; }
+.spacer { flex: 1; }
+.seg.comp button { padding: 5px 14px; font-weight: 500; }
+#error .btns { display: flex; gap: 8px; margin-top: 8px; }
+.tabs { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); margin-bottom: 16px; }
+.tabs button { border: 0; background: transparent; padding: 6px 16px; border-radius: 7px; cursor: pointer; color: var(--text-2); font-weight: 500; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow), 0 0 0 1px var(--border); }
+.tabs button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+input[type=date] { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 4px 8px; }
+.efilter { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; margin: 4px 0 12px; }
+.efilter input[type=search] { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 5px 10px; width: 220px; }
+.efilter .note { margin-left: auto; }
+.edit td, .edit th { text-align: left; width: 1%; padding: 9px 18px; }
+.edit td.grow, .edit th.grow { width: auto; }
+.edit th:first-child, .edit td:first-child { padding-left: 16px; }
+.edit td.num, .edit th.num { text-align: right; }
+.edit td:first-child, .edit th:first-child { position: static; min-width: 0; border-right: 0; }
+.edit tbody tr.can { cursor: pointer; }
+.edit tbody tr.can:hover td { background: var(--surface-2); }
+.edit td.act { text-align: right; width: 1%; }
+.edit tr.pend td { opacity: .55; }
+.edit tr.pend td.act { opacity: 1; color: var(--text-3); font-size: 12px; white-space: nowrap; }
+.edit tfoot td { font-weight: 700; border-top: 1px solid var(--border); border-bottom: 0; background: var(--surface-2); }
+.linkbtn { border: 0; background: none; color: var(--series-1); cursor: pointer; padding: 2px 4px; border-radius: 4px; }
+.linkbtn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.btn.primary { background: var(--text); color: var(--surface); border-color: var(--text); }
+.btn.primary:hover { opacity: .88; background: var(--text); }
+.btn.danger { color: var(--critical); border-color: var(--critical); }
+.btn[disabled] { opacity: .5; cursor: default; }
+.ro-note { border: 1px solid #e6b000; background: rgba(250, 178, 25, .10); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; color: var(--text-2); font-size: 13px; }
+dialog.dlg { border: 1px solid var(--border); border-radius: 14px; padding: 0; max-height: calc(100vh - 32px); overflow: auto; background: var(--surface); color: var(--text); width: min(520px, calc(100vw - 32px)); box-shadow: 0 16px 48px rgba(0, 0, 0, .22); }
+dialog.dlg::backdrop { background: rgba(20, 20, 18, .45); }
+.dlg form { padding: 20px; }
+.dlg h3 { margin: 0 0 14px; font-size: 16px; }
+.fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+.fgrid .full { grid-column: 1 / -1; }
+.fld label { display: block; font-size: 12px; color: var(--text-2); margin-bottom: 4px; }
+.fld input, .fld select { width: 100%; border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 7px 10px; }
+.fld input:focus, .fld select:focus { outline: 2px solid var(--focus); outline-offset: 0; border-color: transparent; }
+.fld .hint { font-size: 11px; color: var(--text-3); margin-top: 3px; }
+.fld .rov { padding: 7px 0; font-variant-numeric: tabular-nums; }
+.ferr { color: var(--critical); font-size: 13px; margin-top: 12px; min-height: 18px; }
+.fbtns { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
+.fbtns .left { margin-right: auto; }
+.setform { max-width: 560px; }
+@media (max-width: 560px) { .fgrid { grid-template-columns: 1fr; } }
+.hist td.note-cell { text-align: left; min-width: 260px; padding: 4px 8px; }
+.hist td.note-cell input { width: 100%; border: 1px solid var(--grid); background: transparent; border-radius: 6px; padding: 5px 8px; }
+.hist td.note-cell input::placeholder { color: var(--text-3); }
+.hist td.note-cell input:hover { border-color: var(--border); }
+.hist td.note-cell input:focus { border-color: var(--focus); background: var(--surface); outline: none; }
+.hist td.note-cell.need input { border-color: var(--critical); border-style: dashed; }
+.hist td.note-cell .st { font-size: 11px; color: var(--text-3); margin-left: 4px; }
+.hist tr.drow td { cursor: pointer; }
+.hist tr.drow td.note-cell { cursor: auto; }
+.hist tr.xrow td { background: var(--surface-2); text-align: left; padding: 8px 12px 10px 28px; }
+.hist tr.xrow td:first-child { position: static; border-right: 0; }
+.hist .xl { display: grid; grid-template-columns: max-content max-content 1fr max-content; gap: 2px 16px; font-size: 12px; color: var(--text-2); }
+.hist .xl .a { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.caret { display: inline-block; width: 14px; color: var(--text-3); }
+.hist td.diff-ok { color: var(--text-3); }
+td.notef { text-align: left; padding: 4px 6px; }
+td.notef input { width: 200px; border: 1px solid var(--critical); border-style: dashed; background: var(--surface); border-radius: 6px; padding: 4px 8px; font-weight: 400; }
+td.notef input:not(:placeholder-shown) { border: 1px solid var(--grid); }
+td.notef input:focus { border: 1px solid var(--focus); outline: none; }
+td.notef .st { display: block; font-size: 11px; color: var(--text-3); font-weight: 400; }
+
+/* kpi */
+.kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; box-shadow: var(--shadow); }
+.kpi .k { font-size: 12px; color: var(--text-2); }
+.kpi .v { font-size: clamp(16px, 1.7vw, 22px); font-weight: 700; margin-top: 2px; letter-spacing: .01em; white-space: nowrap; }
+.kpi .d { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.kpi.alert { border-color: var(--critical); background: linear-gradient(var(--critical-bg), var(--critical-bg)), var(--surface); }
+.kpi.alert .v { color: var(--critical); }
+.kpi.ok .v { color: var(--good); }
+
+/* cards */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; margin-bottom: 16px; box-shadow: var(--shadow); }
+.card h2 { font-size: 15px; font-weight: 700; margin: 0; }
+.card .hd { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.card .note { font-size: 12px; color: var(--text-3); }
+.legend { display: flex; gap: 16px; font-size: 12px; color: var(--text-2); }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.legend i.line { height: 2px; border-radius: 1px; vertical-align: 3px; }
+.legend i.dash { height: 0; border-top: 2px dashed var(--critical); background: none; vertical-align: 3px; }
+
+.chart { position: relative; }
+.chart svg { display: block; width: 100%; overflow: visible; }
+.chart text { fill: var(--text-3); font-size: 11px; font-family: inherit; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.12); white-space: nowrap; opacity: 0; transition: opacity .08s; z-index: 5; }
+.tip b { display: block; margin-bottom: 4px; color: var(--text); }
+.tip .r { display: flex; justify-content: space-between; gap: 16px; color: var(--text-2); }
+.tip .r span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }
+.tip .warn { color: var(--critical); margin-top: 4px; }
+
+/* table */
+.tbl-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+.tbl-wrap.freeze { overflow-x: auto; overflow-y: hidden; }
+.tbl-wrap.freeze thead th { transform: translateY(var(--hy, 0px)); }
+table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; }
+th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+th:first-child, td:first-child { text-align: left; position: sticky; left: 0; background: var(--surface); z-index: 1; border-right: 1px solid var(--border); min-width: 150px; }
+thead th { position: sticky; top: 0; background: var(--surface-2); font-weight: 500; color: var(--text-2); z-index: 2; }
+thead th:first-child { z-index: 3; background: var(--surface-2); }
+th.wk { cursor: pointer; line-height: 1.3; }
+th.wk:hover { color: var(--text); }
+td.sel { background: rgba(42, 120, 214, .08); }
+thead th.wk.sel { background: linear-gradient(rgba(42, 120, 214, .12), rgba(42, 120, 214, .12)), var(--surface-2); }
+th.wk .wn { display: block; font-size: 11px; color: var(--text-3); }
+tr.sec td { background: var(--surface-2); color: var(--text-2); font-weight: 500; font-size: 12px; padding: 5px 10px; }
+/* 週別／日別表：行距與欄距收緊，一頁看得到 13 週 */
+#weekTable { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+#weekTable th, #weekTable td { padding: 4px 6px; }
+#weekTable th:first-child, #weekTable td:first-child { min-width: 118px; padding-left: 10px; padding-right: 10px; }
+#weekTable tr.sec td { padding: 3px 10px; }
+#weekTable th.wk { padding-top: 6px; padding-bottom: 6px; }
+#weekTable td.notef { padding: 3px 4px; }
+#weekTable td.notef input { width: 150px; }
+tr.sec td:first-child { background: var(--surface-2); }
+tr.tot td { font-weight: 700; }
+tr.bal td { font-weight: 700; border-bottom: 0; }
+tr.bal td:first-child, tr.tot td:first-child { font-weight: 700; }
+td.neg { color: var(--critical); }
+td.breach { color: var(--critical); background: var(--critical-bg); }
+td.zero { color: var(--text-3); }
+th.wk.off { color: var(--text-3); }
+th.wk.off .wn { color: var(--text-3); }
+td.off:not(.sel):not(.breach) { background: color-mix(in srgb, var(--surface-2) 55%, var(--surface)); }
+th.wk.today .wn { color: var(--series-1); font-weight: 500; }
+tr.indent td:first-child { padding-left: 22px; color: var(--text-2); }
+
+/* detail */
+.detail-list { width: 100%; }
+.detail-list td, .detail-list th { text-align: left; }
+.detail-list td.amt, .detail-list th.amt { text-align: right; }
+.detail-list td:first-child, .detail-list th:first-child { position: static; min-width: 0; border-right: 0; }
+.tag { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-3); }
+.tag.firm { color: var(--text-2); }
+.in-amt { color: var(--series-1); }
+.out-amt { color: var(--text); }
+.empty { color: var(--text-3); padding: 12px 0; }
+
+.rules { max-width: 860px; }
+.rules h3 { font-size: 14px; margin: 20px 0 6px; }
+.rules h3:first-child { margin-top: 0; }
+.rules ul { margin: 0; padding-left: 20px; color: var(--text-2); }
+.rules li { margin: 4px 0; }
+.rules b { color: var(--text); font-weight: 500; }
+.rules .eg { display: block; color: var(--text-3); font-size: 13px; }
+.rules nav { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+.rules nav button { font-size: 13px; padding: 2px 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); cursor: pointer; }
+.rules nav button:hover { background: var(--surface-2); }
+.rules nav button:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.warnings { border-color: #e6b000; }
+.warnings ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+.credit td:first-child { min-width: 0; position: static; border-right: 0; }
+
+#loading { display: grid; place-items: center; min-height: 60vh; color: var(--text-2); }
+#error { display: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+@media (max-width: 960px) { .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .wrap { padding: 16px 16px 48px; }
+  .kpi .v { font-size: 18px; }
+  .spacer { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="loading">讀取試算表資料中…</div>
+  <div id="error" class="card warnings"></div>
+
+  <div id="app" hidden>
+    <header>
+      <div>
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <h1 id="title">現金流預估</h1>
+          <div class="seg comp" id="compSeg" role="group" aria-label="切換公司"></div>
+        </div>
+        <div class="sub">
+          <span id="anchorInfo"></span>
+          <span id="srcBadge"></span>
+          <span id="genAt"></span>
+          <span class="who"><span id="who"></span> <button type="button" class="linkbtn" id="switchAcct">換帳號</button></span>
+          <span id="qBadge" class="badge test" role="status" hidden></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px">
+        <a class="btn" id="sheetLink" target="_blank" style="text-decoration:none;color:inherit">開啟試算表</a>
+        <button class="btn" id="reload">重新讀取</button>
+      </div>
+    </header>
+
+    <div class="tabs" role="tablist" aria-label="檢視">
+      <button role="tab" id="tabF" aria-selected="true" aria-controls="forecastView">現金流預估</button>
+      <button role="tab" id="tabH" aria-selected="false" aria-controls="historyView">歷史回顧</button>
+      <button role="tab" id="tabE" aria-selected="false" aria-controls="editView">資料維護</button>
+      <button role="tab" id="tabR" aria-selected="false" aria-controls="rulesView">預估說明</button>
+    </div>
+
+    <div id="forecastView" role="tabpanel" aria-labelledby="tabF">
+
+    <div class="controls" role="group" aria-label="預測條件">
+      <div class="ctl"><label for="delay">應收延遲</label>
+        <select id="delay"><option value="0">不延遲</option><option value="15">15 天</option><option value="30">30 天</option><option value="60">60 天</option></select>
+      </div>
+      <div class="ctl"><label for="thr">警示水位</label>
+        <input type="number" id="thr" step="500000" class="num">
+      </div>
+      <div class="spacer"></div>
+      <button class="btn" id="resetBtn">還原預設</button>
+    </div>
+
+    <div class="kpis" id="kpis"></div>
+
+    <div class="card">
+      <div class="hd">
+        <h2>每日可用餘額</h2>
+        <div class="legend"><span><i class="line" style="background:var(--series-1)"></i>預估餘額</span><span><i class="dash"></i>警示水位</span><span><svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true" style="vertical-align:-1px;margin-right:6px"><path d="M1 9H11L6 1Z" fill="var(--text)" stroke="var(--text)" stroke-linejoin="round"/></svg>短期借款</span><span><svg width="12" height="10" viewBox="0 0 12 10" aria-hidden="true" style="vertical-align:-1px;margin-right:6px"><path d="M1 1H11L6 9Z" fill="none" stroke="var(--text)" stroke-width="1.5" stroke-linejoin="round"/></svg>短期還款</span></div>
+      </div>
+      <div class="chart" id="balChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="hd">
+        <h2>每週現金流入與流出</h2>
+        <div class="legend"><span><i style="background:var(--series-1)"></i>流入</span><span><i style="background:var(--series-2)"></i>流出</span></div>
+      </div>
+      <div class="chart" id="flowChart"></div>
+    </div>
+
+    <div class="card">
+      <div class="hd">
+        <div style="display:flex;align-items:center;gap:12px"><h2 id="tblTitle">週別現金流量表</h2>
+          <div class="seg" id="viewSeg" role="group" aria-label="顯示方式"><button data-v="week">週</button><button data-v="day">日</button></div></div>
+        <span class="note" id="tblNote"></span>
+      </div>
+      <div class="tbl-wrap freeze"><table id="weekTable"></table></div>
+    </div>
+
+    <div class="card" id="detailCard">
+      <div class="hd"><h2 id="detailTitle">明細</h2><span class="note" id="detailNote"></span></div>
+      <div id="detail"></div>
+    </div>
+
+    <div class="card" id="creditCard" hidden>
+      <div class="hd"><h2>短期融資</h2><span class="note">紅底代表在預測期間內到期、需要還款　·　利率：銀行列是額度目前的合計利率（續借參考），動用列是該筆借款的利率</span></div>
+      <div class="tbl-wrap"><table class="credit" id="creditTable"></table></div>
+    </div>
+    <div class="card" id="termCard" hidden>
+      <div class="hd"><h2>中長期融資</h2><span class="note">分期攤還，不佔用短期融資額度　·　利息以年利率 ÷ 12 估算，實際以銀行扣款為準</span></div>
+      <div class="tbl-wrap"><table class="credit" id="termTable"></table></div>
+    </div>
+    <div class="card" id="usdCard" hidden>
+      <div class="hd"><h2>美金部位</h2><span class="note" id="usdNote"></span></div>
+      <div class="tbl-wrap"><table class="credit" id="usdTable"></table></div>
+    </div>
+    </div><!-- /forecastView -->
+
+    <div id="historyView" role="tabpanel" aria-labelledby="tabH" hidden>
+      <div class="controls" role="group" aria-label="回顧區間">
+        <div class="ctl"><label for="hFrom">期間</label>
+          <input type="date" id="hFrom"> <span>至</span> <input type="date" id="hTo" aria-label="結束日">
+        </div>
+        <div class="seg" id="hQuick">
+          <button data-q="7">近 7 天</button><button data-q="30">近 30 天</button><button data-q="m0">本月</button><button data-q="m1">上月</button>
+        </div>
+        <div class="ctl"><label for="hThr">差異門檻</label><input type="number" id="hThr" step="100000" class="num"></div>
+        <label class="ctl"><input type="checkbox" id="hOnly"> 只顯示超過門檻</label>
+        <label class="ctl"><input type="checkbox" id="hAll"> 顯示假日</label>
+        <div class="spacer"></div>
+        <span class="note" id="hStatus"></span>
+      </div>
+      <div class="kpis" id="hKpis"></div>
+      <div class="card">
+        <div class="hd"><h2>實際餘額走勢</h2>
+          <div class="legend"><span><i class="line" style="background:var(--series-1)"></i>實際餘額</span><span><i style="background:var(--critical);border-radius:50%"></i>差異超過門檻</span></div></div>
+        <div class="chart" id="hChart"></div>
+      </div>
+      <div class="card">
+        <div class="hd"><h2>每日差異</h2><span class="note">推算餘額 ＝ 前次實際餘額 ＋ 期間預定收付　·　點選列查看當日預定款項　·　備註輸入後按 Enter 或點別處即儲存</span></div>
+        <div class="tbl-wrap freeze"><table class="hist" id="hTable"></table></div>
+      </div>
+    </div>
+
+    <div id="editView" role="tabpanel" aria-labelledby="tabE" hidden>
+      <div class="ro-note" id="eRO" hidden></div>
+      <div class="controls" role="group" aria-label="資料類別">
+        <div class="seg" id="eSeg">
+          <button data-k="other">其他收支</button><button data-k="bank">融資</button><button data-k="recurring">經常性收支</button><button data-k="arL">應收明細</button><button data-k="arP">客戶設定</button><button data-k="arEst">應收預估</button><button data-k="apL">應付明細</button><button data-k="apP">廠商設定</button><button data-k="settings">設定</button>
+        </div>
+        <div class="spacer"></div>
+        <span class="note" id="eStatus" role="status"></span>
+        <button class="btn primary" id="eUp" hidden>上傳 ERP 報表</button><input type="file" id="eFile" accept=".xlsx,.XLSX" hidden>
+        <button class="btn primary" id="eAdd" hidden>＋ 新增</button>
+      </div>
+      <div class="card">
+        <div class="hd"><h2 id="eTitle"></h2><span class="note" id="eNote"></span></div>
+        <div class="efilter" id="eFilter" hidden>
+          <input type="search" id="eQ" placeholder="搜尋名稱或代號" aria-label="搜尋名稱或代號">
+          <select id="eSt" aria-label="狀態"></select>
+          <select id="eMo" aria-label="月份"></select>
+          <select id="eDay" aria-label="日期"></select>
+          <button type="button" class="linkbtn" id="eClr" hidden>清除篩選</button>
+          <span class="note" id="eCount" role="status"></span>
+        </div>
+        <div id="eBody"></div>
+      </div>
+    </div>
+
+
+    <div id="rulesView" role="tabpanel" aria-labelledby="tabR" hidden>
+      <div class="card rules">
+        <nav aria-label="規則目錄"><button type="button" data-t="r1">起點與今天</button><button type="button" data-t="r2">假日</button><button type="button" data-t="r3">應收</button><button type="button" data-t="r4">應付</button><button type="button" data-t="r5">經常性與其他收支</button><button type="button" data-t="r6">短期融資</button><button type="button" data-t="r6b">中長期融資</button><button type="button" data-t="r7">美金</button><button type="button" data-t="r8">歷史回顧</button><button type="button" data-t="r9">每週要做的事</button><button type="button" data-t="r10">登入與權限</button></nav>
+
+        <h3 id="r1">起點與今天</h3>
+        <ul>
+          <li><b>起點是最新一筆實際餘額</b>，之前的收付款都視為已經反映在餘額裡，不再計算。</li>
+          <li><b>今天的餘額和昨天完全相同</b>，視為「今天還沒更新」，今天的收付款列入預估。</li>
+          <li><b>今天已有新餘額</b>：今天那一欄顯示「昨天實際 ＋ 今天預定收付 ＝ 預估」，並和實際餘額比較差異；明天起從實際餘額往後算。</li>
+          <li>預測期間固定 13 週。</li>
+          <li>週別固定為週一到週日（「設定」可改成週日開始）；第一週只計算起點之後的日子。</li>
+        </ul>
+
+        <h3 id="r2">假日</h3>
+        <ul>
+          <li>遇週末或「國定假日」分頁的日期，<b>預設順延</b>到下一個營業日。應收、應付、其他收支、融資都是順延。</li>
+          <li>經常性收支可以逐項設定「遇假日」：<b>順延或提前</b>。薪資、年終是提前。<span class="eg">例：12/5（六）的薪資提前到 12/4（五）。</span></li>
+          <li>「延後營業日」：順延之後再晚幾個營業日入帳。勞健保是 1。<span class="eg">例：健保 15 號扣款，遇假日順延到 17 號，再隔一個營業日，18 號入帳。</span></li>
+        </ul>
+
+        <h3 id="r3">應收</h3>
+        <ul>
+          <li><b>已開發票的部分以 ERP「未結案應收明細表」為準。</b>每次上傳會用新報表整份取代舊的明細。</li>
+          <li><b>上傳後會保留的設定</b>：客戶成數、你在應收明細裡填的「確定金額」和「改到哪一天收」。這兩種調整是記在「客戶＋幣別＋ERP 預計收款日」上，和金額無關。所以新報表的金額有變動時：改期照樣有效，套用在新的金額上；確定金額仍是你填的數字，不會跟著 ERP 變。<span class="eg">例：甲客戶 11/30 的帳你改到 12/5 收。下次上傳時這筆從 100 萬變成 110 萬，仍然排在 12/5，金額用 110 萬 × 成數。如果你填的是確定金額 80 萬，就維持 80 萬。</span></li>
+          <li>如果 ERP 上那筆帳的預計收款日本身被改掉，或那筆帳已經收完從報表消失，你原本的調整就對不上，會自動失效。</li>
+          <li><b>正負相抵</b>：同一客戶的負數（已收款但還沒沖帳）先沖掉預計收款日最早的發票，剩下的才算未收。</li>
+          <li><b>預估收款 ＝ 發票未收 × 客戶收款成數</b>。<span class="eg">例：甲客戶 11/30 發票未收 100 萬 × 80% ＝ 80 萬。</span></li>
+          <li>填了<b>確定金額</b>就直接用那個數字，不再套成數。</li>
+          <li>應收明細、應付明細的清單順序：逾期的排最前面，其餘依預計日期、同一天再依名稱排列。</li>
+          <li><b>逾期不列入</b>：預計收款日早於報表截止日、還沒收的，不進預估，會出現在「資料提醒」。在應收明細填新的收款日，才會回到預估。</li>
+          <li><b>客戶設成「不列入」</b>：只排除這個客戶的 <b>ERP 應收明細</b>；你填的「應收預估」照樣計算，而且整個月都用預估，不會被 ERP 取代。適合 ERP 的預計收款日和實際收款方式對不上的客戶。<span class="eg">例：某客戶實際上每週匯款，但 ERP 都排在下個月 5 號。設成不列入，再填每月的應收預估，就不會重複計算。要記得每個月都填，沒填的月份收入就是 0。</span></li>
+          <li><b>還沒開發票的銷貨預設不會出現在預估裡</b>，所以越後面的週數流入越少。</li>
+          <li><b>支票兌現</b>：在「客戶設定」每家客戶可以選。ERP 的預計收款日是收到支票的日子，預估會依這個設定往後推到兌現日才算錢進來。<b>次月底</b>＝收票那個月的下個月最後一天；<b>次二月底</b>＝再下一個月底；<b>固定天數</b>＝收票日加幾天。<span class="eg">例：次月底的客戶，12/31 收票排在 1/31，1/31 收票排在 2/28，3/15 收票排在 4/30。</span>在應收明細手動改過日期的那一筆，以你填的日期為準，不再往後推。逾期的判斷也是看推算後的日期。</li>
+          <li><b>應收預估・一次收</b>：ERP 還沒開發票的月結客戶，填銷貨月份、預估發票金額、預計收款日。金額乘上客戶成數，日期加上兌現延後天數。<b>ERP 應收明細出現這個客戶「同一個月份」的發票時（看 ERP 明細的日期欄），這筆預估就自動不再計算。</b><span class="eg">例：甲客戶 12 月預估發票 100 萬、預計 1/31 收、成數 80%，預估裡 1/31 流入 80 萬。等 ERP 出現甲客戶 12 月的發票，這 80 萬就消失，改用 ERP 的金額。</span></li>
+          <li><b>應收預估・每週收款</b>：填某個月預估的發票金額和收款方式。網站把金額平均到當月每一天，每天的銷貨在下一個星期X收款，再乘上客戶成數。<b>ERP 應收明細截止日（含）以前的銷貨日不算預估</b>，因為那些已經有發票在 ERP 裡；截止日之後的才用預估。所以每次上傳新的 ERP 報表，預估的部分會自動縮小，不會重複。<span class="eg">例：12 月預估 310 萬、每週一收、成數 100%，每天 10 萬。ERP 截止日是 12/10 的話，12/1–12/10 用 ERP 的發票，12/11 以後的 21 天用預估：12/14 收 12/11–12/13 三天共 30 萬，12/21 收七天共 70 萬，依此類推。客戶設成「不列入」時不看 ERP，整個月都用預估。</span></li>
+          <li><b>「應收延遲」是試算用的開關</b>，在現金流預估頁的上方。選 15 天，網站就把所有應收的收款日往後挪 15 天重算一次，讓你看「如果客戶普遍晚 15 天付款，餘額會不會低於警示水位」。它只影響當下的畫面，不會改任何資料，選回「不延遲」就恢復。你已經填了確定金額的應收不會被挪動，因為那代表你已經確認過。</li>
+        </ul>
+
+        <h3 id="r4">應付</h3>
+        <ul>
+          <li><b>已入帳的部分以 ERP「未結案應付明細表」為準</b>，照預計付款日列入。逾期未付的不列入，可改期。</li>
+          <li><b>廠商設成「不列入」</b>代表不會真的付現，例如通路費用從貨款扣抵。第一次出現的廠商，如果名稱和某個客戶完全相同，會預設不列入（要先上傳應收才會判斷），請自行確認。</li>
+          <li><b>還沒入帳的進貨不會出現在預估裡。</b>付款天期越長，能看到的應付就越遠；超過付款天期的月份會偏低。</li>
+        </ul>
+
+        <h3 id="r5">經常性與其他收支</h3>
+        <ul>
+          <li>經常性收支依頻率展開：每月、單數月、雙數月、每季、每年（月/日）、每週（1–7）。特定日填 31 代表月底。</li>
+          <li>其他收支是單筆的收付款，照日期列入。</li>
+          <li>同一筆錢不要同時登在其他收支和 ERP 應付裡，會重複計算。</li>
+          <li><b>暫估</b>：ERP 還抓不到的帳（例如月結 30 天、5 天的貨款，要 25 號以後才入帳），先在其他收支登一筆，並填「暫估失效日」。上傳的 ERP 明細截止日還沒到那天，暫估照常計算；到了之後自動不再計算，改由 ERP 明細接手。支出看應付明細的截止日，收入看應收明細的截止日。<span class="eg">例：11/20 登一筆 12/5 付款 50 萬、失效日 11/25。11/24 上傳的報表（截止日 11/24）仍會算這 50 萬；11/26 上傳的報表（截止日 11/26）起就不算了。</span></li>
+          <li><b>暫估失效後，金額完全以 ERP 為準</b>，網站不會去比較兩邊差多少。<span class="eg">例：你暫估 50 萬，後來 ERP 入帳的是 48 萬。失效日之前預估裡是 50 萬，之後就變成 48 萬，不會再另外補 2 萬的差額。</span></li>
+          <li>沒有填失效日的其他收支永遠都會計算。</li>
+          <li>ERP 不會有、但確定會發生的收付（例如預付款、稅款以外的臨時支出），用其他收支登記，不要填失效日。</li>
+        </ul>
+
+        <h3 id="r6">短期融資</h3>
+        <ul>
+          <li>每筆動用：未來的動用日算流入，到期日算還款。<b>續借的做法是再新增一筆</b>：舊的那筆到期還款，新的一筆同一天動用。<span class="eg">例：A 銀行 100 萬 11/27 到期，當天續借 60 萬。登記兩筆：100 萬（到期日 11/27）和 60 萬（動用日 11/27）。11/27 的現金是流出 100 萬、流入 60 萬。</span></li>
+          <li>資料維護的「融資」分頁由上到下是：總覽、<b>銀行額度</b>（短期，每家銀行一列）、<b>借款動用</b>（短期，每筆撥款一列）、<b>中長期融資</b>、<b>利息試算</b>。最上面的借款總餘額 ＝ 短期已動用 ＋ 中長期剩餘本金。沒有動用的銀行也要登記在銀行額度，未動用額度才會把它算進去。</li>
+          <li>未動用額度 ＝ 各銀行額度 − 尚未到期的動用金額。</li>
+          <li>銀行額度可以記錄契約期間、目前利率、信保費率、信保成數。<b>合計利率 ＝ 目前利率 ＋ 信保費率 × 信保成數</b>，由網站計算。<span class="eg">例：利率 2%、信保費率 0.5%、信保成數 80%，合計利率 ＝ 2 ＋ 0.5 × 0.8 ＝ 2.4%。</span>這些是備查資料，不影響現金流的計算；契約迄日剩 60 天內會在清單上標示。</li>
+          <li><b>利息試算</b>：每筆借款動用可以填利率。每月利息 ＝ 金額 × 年利率 ÷ 12；總利息 ＝ 金額 × 年利率 × 借款天數 ÷ 365。<span class="eg">例：100 萬、利率 2%、借 73 天。每月利息約 1,667，總利息 ＝ 100 萬 × 2% × 73 ÷ 365 ＝ 4,000。</span></li>
+          <li><b>年度利息</b>：「融資」分頁最下面的「利息試算」可以選年度，列出各銀行短期借款與每筆中長期融資在那一年的利息，分成「年初至今天」和「全年預估」。短期借款只算落在該年度的天數；中長期只能從基準日起算。這些都是試算值，<b>目前沒有列入現金流預估</b>，實際金額以銀行扣款為準。</li>
+          <li>借款動用最下面的「動用中合計」只加總今天還在動用中的借款，預計動用和已到期的不算。展期時舊的一筆和新的一筆會同時列在表上，這樣才不會重複計算。</li>
+          <li>借款動用的清單：最新的動用日排最上面；已到期的借款預設收起來，勾選「顯示已到期的借款」才會列出。已到期的不用刪，留著當紀錄。</li>
+          <li>沒填到期日的借款視為一直動用中，不會算還款。</li>
+        </ul>
+
+        <h3 id="r6b">中長期融資</h3>
+        <ul>
+          <li>一次撥款、分期攤還的借款，和短期融資額度分開管理，<b>不佔用額度</b>。</li>
+          <li>你填「基準日」和當天的「剩餘本金」、年利率、還款方式、每月還款日、到期日；系統從基準日之後的第一個還款日開始，每月一期，算到到期日剛好還清。</li>
+          <li><b>利息 ＝ 期初剩餘本金 × 年利率 ÷ 12</b>。銀行實際多半按天數計息，每期會有幾十到幾百元的差距。</li>
+          <li><b>本息平均</b>：每期本金＋利息的合計固定，前期利息多、本金少。<b>本金平均</b>：每期本金固定（剩餘本金 ÷ 剩餘期數），利息逐期減少。<span class="eg">例：剩餘本金 120 萬、年利率 2.4%、剩 12 期。本金平均第一期 102,400（本金 100,000＋利息 2,400），第二期 102,200，逐期遞減；本息平均則是每期合計相同。</span></li>
+          <li><b>利率調整或提前還款時</b>：把剩餘本金、基準日、年利率一起更新成最新的數字。只改利率的話，基準日之後已經過去的期數也會用新利率重算，剩餘本金會有落差。</li>
+          <li>還款日遇假日順延。寬限期（只繳息）目前不支援，寬限期間請先用經常性收支登記利息。</li>
+        </ul>
+
+        <h3 id="r7">美金</h3>
+        <ul>
+          <li>美金<b>不計入台幣餘額</b>，在「美金部位」另外顯示：目前餘額（「每日餘額」C 欄）＋ 預計收到的美金應收 − 預計結售。</li>
+          <li>約當台幣用「設定」的美金匯率換算。</li>
+          <li>結售照舊登在其他收支，<b>分類含「結售」</b>的收入會自動換算成美金，從美金部位扣除。</li>
+          <li><b>外幣的應付帳款會當成台幣支出</b>，從台幣餘額扣，不會從美金部位扣。原因是 ERP 的應付明細表只有換算後的台幣金額，沒有原幣金額。<span class="eg">例：一筆 USD 1,000 的應付，ERP 帳列 32,000 台幣，預估裡就是付款日流出 32,000 台幣。如果你實際是用美金帳戶付，台幣餘額會比預估多 32,000，美金則比美金部位顯示的少。</span></li>
+        </ul>
+
+        <h3 id="r8">歷史回顧</h3>
+        <ul>
+          <li>推算餘額 ＝ 前一次實際餘額 ＋ 期間預定的收付款；差異 ＝ 實際 − 推算。</li>
+          <li><b>收付紀錄</b>：ERP 報表只有「還沒收付」的帳，收付完就消失。所以每次上傳時，網站會先把「上一份報表截止日到這一份截止日之間」原本預估要收付的款項，存進試算表的「收付紀錄」分頁，歷史回顧從那裡讀。<span class="eg">例：11/19 上傳的報表裡有一筆 11/25 預計收 30 萬；11/30 再上傳時，這筆會存進收付紀錄，歷史回顧 11/25 的預定流入仍然看得到。</span></li>
+          <li>收付紀錄存的是<b>當時的預估金額</b>（已套成數與確定金額），不是實際收付的金額；實際金額要看銀行或 ERP。</li>
+          <li><b>收付紀錄只記「上傳當下」的預估</b>，所以建議固定每週上傳。<span class="eg">例：11/19 上傳後，你在 11/22 把甲客戶的成數從 90% 改成 80%，11/26 再上傳。存進收付紀錄的是 80% 算出來的金額；11/19 到 11/22 之間你在預估頁看到的是 90% 的數字，那個不會留下紀錄。間隔越久，這種落差越多。</span></li>
+          <li>預設只列營業日；假日有餘額變動或備註時仍會顯示。</li>
+        </ul>
+
+        <h3 id="r9">每週要做的事</h3>
+        <ul>
+          <li>每天：更新每日餘額。</li>
+          <li>每週：登完收款單之後，從 ERP 匯出未結案應收、應付明細表並上傳（先應收、後應付）。上傳訊息出現「新增 N 家」時，去設定成數。</li>
+          <li>有變動時：融資動用與還款、結售、臨時收付款。</li>
+          <li>看「資料提醒」：逾期未收付、明細超過 10 天沒更新、格式有問題的資料。</li>
+        </ul>
+
+        <h3 id="r10">登入與權限</h3>
+        <ul>
+          <li>網站用<b>你自己的 Google 帳號</b>讀寫試算表，所以看得到什麼、能不能改，完全由試算表的「共用」決定。<b>檢視者</b>只能看，<b>編輯者</b>可以在網頁上輸入，沒有被共用的人登入後也看不到任何資料。</li>
+          <li>兩家公司是兩份試算表，權限分開設定。只共用其中一份，就只看得到那一家。</li>
+          <li>要讓新同事使用：把試算表共用給他的公司帳號，再給他網址。要取消時，從試算表的共用名單移除。</li>
+          <li>登入大約一小時會過期，到時按一下登入就能繼續，還沒寫完的資料不會不見。</li>
+          <li>每次在網頁上的修改都會記在試算表的「異動紀錄」分頁，包含時間和是誰改的。</li>
+        </ul>
+      </div>
+    </div>
+
+    <dialog class="dlg" id="eDlg" aria-labelledby="eDlgTitle">
+      <form id="eForm" novalidate>
+        <h3 id="eDlgTitle"></h3>
+        <div class="fgrid" id="eFields"></div>
+        <div class="ferr" id="eErr" role="alert"></div>
+        <div class="fbtns">
+          <button type="button" class="btn danger left" id="eDel" hidden>刪除</button>
+          <button type="button" class="btn" id="eCancel">取消</button>
+          <button type="submit" class="btn primary" id="eSave">儲存</button>
+        </div>
+      </form>
+    </dialog>
+
+    <div class="card warnings" id="warnCard" hidden>
+      <h2>資料提醒</h2>
+      <ul id="warnList"></ul>
+    </div>
+  </div>
+</div>
+
+<dialog id="login" class="login" aria-labelledby="loginTitle">
+  <h1 id="loginTitle">現金流預估</h1>
+  <p id="loginMsg"></p>
+  <button type="button" class="btn primary" id="loginBtn">用 Google 帳號登入</button>
+</dialog>
+
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="config.js"></script>
+<script src="engine.js"></script>
+<script src="server.js"></script>
+<script src="sheets.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
