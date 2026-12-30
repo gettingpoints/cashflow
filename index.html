@@ -217,6 +217,8 @@ tr.indent td:first-child { padding-left: 22px; color: var(--text-2); }
 .detail-list td.amt, .detail-list th.amt { text-align: right; }
 .detail-list td:first-child, .detail-list th:first-child { position: static; min-width: 0; border-right: 0; }
 .tag { font-size: 11px; padding: 0 6px; border-radius: 4px; border: 1px solid var(--border); color: var(--text-3); }
+.tag.new { color: #8a6400; border-color: #e6b000; background: rgba(250, 178, 25, .12); }
+@media (prefers-color-scheme: dark) { .tag.new { color: #f2c14e; } }
 .tag.firm { color: var(--text-2); }
 .in-amt { color: var(--series-1); }
 .out-amt { color: var(--text); }
@@ -386,6 +388,7 @@ tr.indent td:first-child { padding-left: 22px; color: var(--text-2); }
           <select id="eMo" aria-label="月份"></select>
           <select id="eDay" aria-label="日期"></select>
           <button type="button" class="linkbtn" id="eClr" hidden>清除篩選</button>
+          <button type="button" class="btn" id="eNewOk" hidden></button>
           <span class="note" id="eCount" role="status"></span>
         </div>
         <div id="eBody"></div>
@@ -492,7 +495,7 @@ tr.indent td:first-child { padding-left: 22px; color: var(--text-2); }
         <h3 id="r9">每週要做的事</h3>
         <ul>
           <li>每天：更新每日餘額。</li>
-          <li>每週：登完收款單之後，從 ERP 匯出未結案應收、應付明細表並上傳（先應收、後應付）。上傳訊息出現「新增 N 家」時，去設定成數。</li>
+          <li>每週：登完收款單之後，從 ERP 匯出未結案應收、應付明細表並上傳（先應收、後應付）。上傳訊息出現「新增 N 家」時，到「客戶設定」或「廠商設定」看標「<b>新</b>」的那幾家（排在最上面），確認成數和要不要列入。點進去按儲存就算確認；都沒問題可以直接按「都確認了」。</li>
           <li>有變動時：融資動用與還款、結售、臨時收付款。</li>
           <li>看「資料提醒」：逾期未收付、明細超過 10 天沒更新、格式有問題的資料。</li>
         </ul>

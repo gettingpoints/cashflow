@@ -375,14 +375,46 @@ function ledger_(ss, kind, tz) {
   return { asOf: asOf, uploaded: String(hd[1][0] || ''), groups: groups, months: lastInv,
     inv: Object.keys(invM).map(function (n) { return { name: n, month: asOfM.replace('-', '/'), amount: Math.round(invM[n]) }; }) };
 }
+/**
+ * 新出現、還沒確認過的客戶／廠商：記在設定分頁的 F 欄（匯入日期），在網頁上按儲存或「都確認了」就清掉。
+ * 還沒有 F 欄的舊資料：從「異動紀錄」找最近一次有新增的上傳，當時新增的幾家就是設定分頁最下面那幾列。
+ */
+var NEW_COL = 6, NEW_HEAD = '待確認（匯入日）';
+function newMarks_(ss, kind) {
+  var cfg = LEDGER[kind], out = {}, rows = sheetVals_(ss, cfg.party, NEW_COL), tz = ss.getSpreadsheetTimeZone();
+  if (!rows || !rows.length) return out;
+  var sh = ss.getSheetByName(cfg.party);
+  if (sh.getMaxColumns() >= NEW_COL && String(sheetVals_(ss, cfg.party, 0, [1, NEW_COL, 1, 1])[0][0]).trim() === NEW_HEAD) {
+    rows.forEach(function (r, i) { var d = isoOf_(r[NEW_COL - 1], tz); if (d) out[i + 2] = d; });
+    return out;
+  }
+  var log = sheetVals_(ss, LOG_SHEET, 5) || [];
+  for (var i = log.length - 1; i >= 0; i--) {
+    if (String(log[i][2]).trim() !== cfg.sheet || String(log[i][3]).trim() !== '上傳') continue;
+    var m = /新增\S*?\s(\d+)\s家/.exec(String(log[i][4])), n = m ? +m[1] : 0;
+    if (!n) continue;
+    // 第一次上傳時每一家都是新的，不標
+    if (n < rows.length) for (var k = 0; k < n; k++) out[rows.length + 1 - k] = isoOf_(log[i][0], tz) || GS.formatDate(new Date(), 'yyyy-MM-dd');
+    break;
+  }
+  return out;
+}
+/** 確保設定分頁有 F 欄；第一次建立時把上面推算出來的結果寫進去 */
+function ensureNewCol_(ss, kind) {
+  var sh = ss.getSheetByName(LEDGER[kind].party), marks = newMarks_(ss, kind);
+  if (sh.getMaxColumns() < NEW_COL) sh.insertColumnsAfter(sh.getMaxColumns(), NEW_COL - sh.getMaxColumns());
+  if (String(sh.getRange(1, NEW_COL).getValue()).trim() === NEW_HEAD) return;
+  sh.getRange(1, NEW_COL).setValue(NEW_HEAD).setFontWeight('bold');
+  Object.keys(marks).forEach(function (row) { sh.getRange(+row, NEW_COL).setNumberFormat('@').setValue(marks[row]); });
+}
 function party_(ss, kind) {
-  var out = {};
+  var out = {}, marks = newMarks_(ss, kind);
   (sheetVals_(ss, LEDGER[kind].party, 5) || []).forEach(function (r, i) {
     var code = String(r[0]).trim(); if (!code) return;
     var ratio = r[2] === '' ? 100 : numOf_(r[2]);
     // E 欄：收付款後再延後幾天才真正入帳／扣款（支票票期）
     out[code] = { name: String(r[1]).trim(), ratio: Math.max(0, Math.min(100, ratio)), inc: String(r[3]).trim() !== '否',
-      lag: /^次二?月底$/.test(String(r[4]).trim()) ? String(r[4]).trim() : Math.max(0, Math.min(365, Math.round(numOf_(r[4])) || 0)), row: i + 2 };
+      lag: /^次二?月底$/.test(String(r[4]).trim()) ? String(r[4]).trim() : Math.max(0, Math.min(365, Math.round(numOf_(r[4])) || 0)), isNew: marks[i + 2] || '', row: i + 2 };
   });
   return out;
 }
@@ -480,10 +512,14 @@ function importLedger(companyKey, payload) {
     if (have[r[0]] || seen[r[0]]) return; seen[r[0]] = 1;
     add.push([r[0], r[1], 100, kind === 'ap' && custNames.indexOf(r[1]) >= 0 ? '否' : '是']);
   });
+  // 這次才出現的標「新」；之前沒確認完的保留。第一次上傳每一家都是新的，不標
+  var first = !Object.keys(have).length;
+  ensureNewCol_(ss, kind);
   if (add.length) { var at = ps.getLastRow() + 1; ps.getRange(at, 1, add.length, 1).setNumberFormat('@'); ps.getRange(at, 1, add.length, 4).setValues(add); }
+  if (add.length && !first) ps.getRange(at, NEW_COL, add.length, 1).setNumberFormat('@').setValues(add.map(function () { return [GS.formatDate(new Date(), 'yyyy-MM-dd')]; }));
   log_(ss, cfg.sheet, '上傳', '截止日 ' + payload.asOf + '｜' + rows.length + ' 筆｜合計 ' + Math.round(sum) + (add.length ? '｜新增' + cfg.who + ' ' + add.length + ' 家' : '') + (kept ? '｜存入收付紀錄 ' + kept + ' 筆' : ''));
   var res = result_(comp.key);
-  res.imported = { kind: kind, count: rows.length, sum: Math.round(sum), added: add.length, kept: kept };
+  res.imported = { kind: kind, count: rows.length, sum: Math.round(sum), added: add.length, names: add.map(function (x) { return x[1]; }), kept: kept };
   return res;
 }
 
@@ -565,6 +601,13 @@ function deleteBank_(ss, f) {
 function saveParty_(ss, f) {
   var kind = f.kind === 'ap' ? 'ap' : 'ar', cfg = LEDGER[kind], sh = ss.getSheetByName(cfg.party);
   if (!sh) throw new Error('請先上傳' + cfg.label + '明細');
+  if (f.confirmAll) { // 把目前標「新」的全部標為已確認
+    var cs = f.codes || [], P0 = party_(ss, kind), done = [];
+    ensureNewCol_(ss, kind);
+    cs.forEach(function (c) { var x = P0[String(c)]; if (x && x.isNew) { sh.getRange(x.row, NEW_COL).setValue(''); done.push(x.name); } });
+    log_(ss, cfg.party, '確認', '新增' + cfg.who + ' ' + done.length + ' 家已確認：' + done.join('、').slice(0, 300));
+    return;
+  }
   var p = party_(ss, kind)[String(f.code)];
   if (!p) throw new Error('找不到這個' + cfg.who + '，請按「重新讀取」後再試');
   var ratio = Number(f.ratio);
@@ -575,6 +618,7 @@ function saveParty_(ss, f) {
   if (sh.getMaxColumns() < 5) sh.insertColumnsAfter(sh.getMaxColumns(), 5 - sh.getMaxColumns());
   if (!String(sh.getRange(1, 5).getValue()).trim()) sh.getRange(1, 5).setValue(kind === 'ar' ? '兌現延後天數' : '付款延後天數');
   sh.getRange(p.row, 3, 1, 3).setValues([[Math.round(ratio * 100) / 100, inc, lag || '']]);
+  if (p.isNew) { ensureNewCol_(ss, kind); sh.getRange(p.row, NEW_COL).setValue(''); } // 儲存過就算確認過
   log_(ss, cfg.party, '修改', p.name + '：成數 ' + ratio + '%，列入預估 ' + inc + '，延後 ' + (typeof lag === 'number' ? lag + ' 天' : lag));
 }
 /** 確定金額／改期：f = { kind, code, cur, due, amount, date }；兩個都清空＝取消調整 */

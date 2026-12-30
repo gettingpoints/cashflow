@@ -909,7 +909,7 @@
         items.forEach(function (x, i) { x.row = i + 1; x.baseText = amtOf(x, x.base); });
         return items.slice().sort(function (a, b) { return (b.overdue && b.inc ? 1 : 0) - (a.overdue && a.inc ? 1 : 0) || (a.date < b.date ? -1 : a.date > b.date ? 1 : a.name.localeCompare(b.name, 'zh-Hant') || b.local - a.local); });
       },
-      list: [[W, function (r) { return esc(r.name); }], ['預計' + V + '款日', function (r) { return dOr(r.date) + (r.newDate ? ' <span class="tag">原 ' + md(r.due) + '</span>' : r.lag ? ' <span class="tag">' + md(r.due) + ' ' + CF.lagText(r.lag) + '</span>' : ''); }],
+      list: [[W, function (r) { var p = ((DATA.party || {})[kind] || {})[r.code]; return esc(r.name) + newTag(p && p.isNew); }], ['預計' + V + '款日', function (r) { return dOr(r.date) + (r.newDate ? ' <span class="tag">原 ' + md(r.due) + '</span>' : r.lag ? ' <span class="tag">' + md(r.due) + ' ' + CF.lagText(r.lag) + '</span>' : ''); }],
         [ar ? '發票未收' : '帳列未付', function (r) { return amtOf(r, r.base); }, 'num'], ['成數', function (r) { return r.fixed ? '–' : r.ratio + '%'; }, 'num'],
         ['預估' + V + '款', function (r) { return r.inc ? amtOf(r, r.amount) : '–'; }, 'num'],
         ['狀態', function (r) { return !r.inc ? '<span class="tag">不列入</span>' : r.overdue ? '<span class="tag" style="color:var(--critical);border-color:var(--critical)">逾期・未列入預估</span>' : r.fixed ? '<span class="tag firm">確定金額</span>' : ''; }]],
@@ -918,19 +918,20 @@
         { k: 'newDate', t: 'date', l: '改到哪一天' + V, hint: '留空＝照 ERP 的日期；逾期的填了新日期才會回到預估' }],
       save: function (rec, f) { return ['adj', { kind: kind, code: rec.code, cur: rec.cur, due: rec.due, amount: f.fixedAmount, date: f.newDate }]; } };
   }
+  function newTag(d) { return d ? ' <span class="tag new" title="' + ymdS(d) + ' 匯入時新增，還沒確認">新・' + md(d) + ' 匯入</span>' : ''; }
   function partySchema(kind) {
     var ar = kind === 'ar', W = ar ? '客戶' : '廠商', V = ar ? '收' : '付';
     return { title: ar ? '客戶收款設定' : '廠商付款設定', add: false, del: false, filter: 'party',
-      note: ar ? '預估收款 ＝ 發票未收 × 成數；設成「不列入」時 ERP 明細不計算，但你填的應收預估照算' : '「不列入」＝不會真的付現（例如通路費用從貨款扣抵）；與客戶同名的廠商預設不列入，請確認',
+      note: ar ? '預估收款 ＝ 發票未收 × 成數；設成「不列入」時 ERP 明細不計算，但你填的應收預估照算。標「新」的是匯入後才出現的，點進去按儲存就算確認' : '「不列入」＝不會真的付現（例如通路費用從貨款扣抵）；與客戶同名的廠商預設不列入。標「新」的是匯入後才出現的，點進去按儲存就算確認',
       empty: '上傳 ERP 明細後，這裡會自動列出所有' + W,
       derive: function () {
         var P = (DATA.party && DATA.party[kind]) || {}, L = ar ? DATA.arL : DATA.apL, tot = {};
         ((L && L.groups) || []).forEach(function (g) { tot[g.code] = (tot[g.code] || 0) + g.local; });
         return Object.keys(P).map(function (c) { return { row: P[c].row, code: c, name: P[c].name, ratio: P[c].ratio, inc: P[c].inc ? '是' : '否', lag: P[c].lag || 0,
-          lagMode: typeof P[c].lag === 'string' ? P[c].lag : P[c].lag ? '天數' : '', lagDays: typeof P[c].lag === 'number' && P[c].lag ? P[c].lag : '', total: tot[c] || 0 }; })
-          .sort(function (a, b) { return b.total - a.total; });
+          lagMode: typeof P[c].lag === 'string' ? P[c].lag : P[c].lag ? '天數' : '', lagDays: typeof P[c].lag === 'number' && P[c].lag ? P[c].lag : '', total: tot[c] || 0, isNew: P[c].isNew || '' }; })
+          .sort(function (a, b) { return (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0) || b.total - a.total; });
       },
-      list: [['代號', function (r) { return esc(r.code); }], [W, function (r) { return esc(r.name); }], ['目前未' + V + '（本幣）', function (r) { return mOr(r.total); }, 'num'],
+      list: [['代號', function (r) { return esc(r.code); }], [W, function (r) { return esc(r.name) + newTag(r.isNew); }], ['目前未' + V + '（本幣）', function (r) { return mOr(r.total); }, 'num'],
         ['成數', function (r) { return r.ratio + '%'; }, 'num'], [ar ? '兌現延後' : '付款延後', function (r) { return !r.lag ? '–' : typeof r.lag === 'number' ? r.lag + ' 天' : r.lag; }], ['列入預估', function (r) { return r.inc === '否' ? '<span class="tag">不列入</span>' : '是'; }]],
       fields: [{ k: 'name', t: 'ro', l: W }, { k: 'total', t: 'ro', l: '目前未' + V, money: 1 },
         { k: 'ratio', t: 'text', l: V + '款成數 %', hint: ar ? '實際會收到發票金額的幾成，例如 70' : '通常是 100' }, { k: 'inc', t: 'select', l: '列入預估', opts: ['是', '否'] },
@@ -1022,7 +1023,7 @@
   var EF = { q: '', st: '', mo: '', day: '' };
   var FOPT = {
     ledger: [['', '全部狀態'], ['in', '列入預估'], ['od', '逾期・未列入'], ['ex', '不列入'], ['adj', '有調整（確定金額或改期）']],
-    party: [['', '全部'], ['in', '列入預估'], ['ex', '不列入'], ['r', '成數不是 100%']]
+    party: [['', '全部'], ['nw', '新增、還沒確認'], ['in', '列入預估'], ['ex', '不列入'], ['r', '成數不是 100%']]
   };
   function setOptions(el, opts, val) {
     var h = opts.map(function (o) { return '<option value="' + o[0] + '">' + esc(o[1]) + '</option>'; }).join('');
@@ -1053,7 +1054,7 @@
       if (EF.day && r.date !== EF.day) return false;
       if (!EF.st) return true;
       if (led) return EF.st === 'in' ? r.inc && !r.overdue : EF.st === 'od' ? r.inc && r.overdue : EF.st === 'ex' ? !r.inc : (r.fixed || !!r.newDate);
-      return EF.st === 'in' ? r.inc === '是' : EF.st === 'ex' ? r.inc === '否' : r.ratio !== 100;
+      return EF.st === 'nw' ? !!r.isNew : EF.st === 'in' ? r.inc === '是' : EF.st === 'ex' ? r.inc === '否' : r.ratio !== 100;
     });
     var on = !!(q || EF.st || EF.mo || EF.day), txt = (on ? '顯示 ' + out.length + ' / ' + all.length + ' 筆' : '共 ' + all.length + ' 筆');
     if (led) {
@@ -1062,6 +1063,8 @@
       txt += '　·　列入預估合計 ' + money(twd) + (usd ? '（另有 USD ' + usdS(usd) + '）' : '');
     }
     $('eCount').textContent = txt; $('eClr').hidden = !on;
+    var nw = led ? 0 : all.filter(function (r) { return r.isNew && !locked(EK, r); }).length;
+    $('eNewOk').hidden = !nw || !EC[CUR].canEdit; $('eNewOk').textContent = '新增的 ' + nw + ' 家都確認了';
     return out;
   }
   var qt;
@@ -1069,6 +1072,13 @@
   $('eSt').addEventListener('change', function () { EF.st = this.value; renderEdit(); });
   $('eMo').addEventListener('change', function () { EF.mo = this.value; EF.day = ''; renderEdit(); });
   $('eDay').addEventListener('change', function () { EF.day = this.value; renderEdit(); });
+  $('eNewOk').addEventListener('click', function () {
+    var kind = EK, pk = kind === 'arP' ? 'ar' : 'ap', codes = SCHEMA[kind].derive().filter(function (r) { return r.isNew && !locked(kind, r); }).map(function (r) { return r.code; });
+    if (!codes.length || EBUSY) return;
+    enqueue({ kind: kind, f: null, edit: true, ident: null, msg: '已標為確認', locks: codes.map(function (c) { return kind + '|p:' + c; }),
+      patch: function (ec, data) { codes.forEach(function (c) { var p = ((data.party || {})[pk] || {})[c]; if (p) p.isNew = ''; }); },
+      call: function () { return ['saveRow', [CUR, 'party', null, null, { kind: pk, confirmAll: true, codes: codes }]]; } });
+  });
   $('eClr').addEventListener('click', function () { EF = { q: '', st: '', mo: '', day: '' }; renderEdit(); $('eQ').focus(); });
   // 短期借款利息試算：每月利息 ＝ 金額 × 年利率 ÷ 12；總利息 ＝ 金額 × 年利率 × 借款天數 ÷ 365
   function dayDiff(a, b) { return Math.round((Date.parse(b) - Date.parse(a)) / 864e5); }
@@ -1219,7 +1229,7 @@
       locks = [kind + '|p:' + p.code];
       patch = function (ec, data) {
         var P = data.party && data.party[p.kind] && data.party[p.kind][p.code]; if (!P) return;
-        P.ratio = Number(p.ratio); P.inc = p.inc !== '否'; P.lag = /^次二?月底$/.test(p.lag) ? p.lag : (Number(p.lag) || 0);
+        P.isNew = ''; P.ratio = Number(p.ratio); P.inc = p.inc !== '否'; P.lag = /^次二?月底$/.test(p.lag) ? p.lag : (Number(p.lag) || 0);
       };
     } else if (sk === 'adj') {
       locks = [kind + '|l:' + p.code + '|' + p.cur + '|' + p.due];
@@ -1394,7 +1404,7 @@
         if (CUR !== key) { delete EC[key]; delete CACHE[key]; return; }
         EK = p.kind === 'ar' ? 'arL' : 'apL'; EC[key] = res.edit; init(res.data);
         var im = res.imported || {};
-        $('eStatus').textContent = '已匯入' + T + '明細 ' + nf.format(im.count) + ' 筆，合計 ' + money(im.sum) + '，與報表總計相符' + (im.added ? '；新增 ' + im.added + ' 家' + (p.kind === 'ar' ? '客戶' : '廠商') + '，請確認成數' : '') + (im.kept ? '；上一份報表中 ' + im.kept + ' 筆已存入收付紀錄' : '');
+        $('eStatus').textContent = '已匯入' + T + '明細 ' + nf.format(im.count) + ' 筆，合計 ' + money(im.sum) + '，與報表總計相符' + (im.added ? '；新增 ' + im.added + ' 家' + (p.kind === 'ar' ? '客戶' : '廠商') + '：' + (im.names || []).slice(0, 5).join('、') + (im.added > 5 ? '…' : '') + '，請到「' + (p.kind === 'ar' ? '客戶設定' : '廠商設定') + '」確認' : '') + (im.kept ? '；上一份報表中 ' + im.kept + ' 筆已存入收付紀錄' : '');
       }, bad);
     }).catch(function (e) { bad(e && e.message || String(e)); });
   });
